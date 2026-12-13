@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0e11">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Такмед ИИ — Тактический Медицинский Ассистент ВС РФ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+        :root {
+            --bg-main: #0b0e11;
+            --bg-panel: #13181e;
+            --bg-card: #1a2129;
+            --border-color: #2a3441;
+            --accent-olive: #6b8e23;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-green: #10b981;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: #f1f5f9;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Тактическая сетка фона */
+        .tactical-grid {
+            background-image: 
+                linear-gradient(to right, rgba(42, 52, 65, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(42, 52, 65, 0.25) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        /* Пульсация для критических меток */
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+        }
+        .status-pulse-red {
+            animation: pulse-red 1.8s infinite;
+        }
+
+        /* Звуковая волна при имитации записи голоса */
+        @keyframes wave {
+            0%, 100% { height: 6px; }
+            50% { height: 26px; }
+        }
+        .voice-bar {
+            width: 4px;
+            background-color: #f59e0b;
+            border-radius: 2px;
+            animation: wave 0.75s ease-in-out infinite;
+        }
+        .voice-bar:nth-child(2) { animation-delay: 0.1s; }
+        .voice-bar:nth-child(3) { animation-delay: 0.2s; }
+        .voice-bar:nth-child(4) { animation-delay: 0.3s; }
+        .voice-bar:nth-child(5) { animation-delay: 0.4s; }
+
+        /* Крупные тактические ползунки */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 26px;
+            width: 26px;
+            border-radius: 6px;
+            background: #9acd32;
+            cursor: pointer;
+            margin-top: -9px;
+            border: 2px solid #0b0e11;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #2a3441;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #0b0e11; }
+        ::-webkit-scrollbar-thumb { background: #2f3b49; border-radius: 3px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col tactical-grid pb-16 sm:pb-6">
+
+    <!-- ШАПКА ПРИЛОЖЕНИЯ (OFFLINE / ВМедА / СЕЗОН) -->
+    <header class="bg-[#13181e] border-b border-[#2a3441] sticky top-0 z-40 px-3 py-2.5 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Логотип -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-lg bg-[#6b8e23]/25 border border-[#6b8e23] flex items-center justify-center text-[#9acd32] shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-base sm:text-lg tracking-wider uppercase text-white">ТАКМЕД <span class="text-[#9acd32]">ИИ</span></h1>
+                        <span class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-700/60">АВТОНОМНЫЙ</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Полевой комплекс медслужбы ВС РФ • Алгоритм КУЛАК — БАРИН</p>
+                </div>
+            </div>
+
+            <!-- Переключатель сезона (влияет на лимит времени жгута: 60 мин лето / 30 мин зима) и часы -->
+            <div class="flex items-center gap-2 text-xs font-mono-tech">
+                <button onclick="toggleSeason()" id="season-btn" class="px-2.5 py-1.5 rounded-lg bg-[#1a2129] border border-[#2a3441] text-amber-300 hover:border-amber-500 transition flex items-center gap-1" title="Переключить лимит времени жгута (Лето 60 мин / Зима 30 мин)">
+                    <span>☀️ ЛЕТО (60м)</span>
+                </button>
+                <div class="bg-[#1a2129] px-2.5 py-1.5 rounded-lg border border-[#2a3441] text-[#9acd32] font-bold" id="system-clock">
+                    14:20:00
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ПАНЕЛЬ НАВИГАЦИИ ПО ВКЛАДКАМ (Крупные кнопки под тактические перчатки) -->
+    <nav class="bg-[#13181e]/95 border-b border-[#2a3441] px-3 py-2 sm:px-6">
+        <div class="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <button onclick="switchTab('triage')" id="tab-btn-triage" class="nav-btn flex items-center justify-center gap-2 p-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all border bg-[#6b8e23]/25 border-[#9acd32] text-white shadow-lg">
+                <span>🎯 ТРИАЖ И СЕКТОР</span>
+            </button>
+
+            <button onclick="switchTab('voice')" id="tab-btn-voice" class="nav-btn flex items-center justify-center gap-2 p-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all border bg-[#1a2129] border-[#2a3441] text-slate-300 hover:border-slate-500">
+                <span>🎙️ ГОЛОС ИИ И Ф-100</span>
+            </button>
+
+            <button onclick="switchTab('logistics')" id="tab-btn-logistics" class="nav-btn flex items-center justify-center gap-2 p-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all border bg-[#1a2129] border-[#2a3441] text-slate-300 hover:border-slate-500">
+                <span>📦 СНАБЖЕНИЕ И АППИ</span>
+            </button>
+
+            <button onclick="switchTab('kulak')" id="tab-btn-kulak" class="nav-btn flex items-center justify-center gap-2 p-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all border bg-[#1a2129] border-[#2a3441] text-slate-300 hover:border-slate-500">
+                <span>✊ КУЛАК — БАРИН</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ОБЛАСТЬ ВСПЛЫВАЮЩИХ УВЕДОМЛЕНИЙ -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6">
+
+        <!-- =====================================================================
+             ВКЛАДКА 1: ТРИАЖ И СЕКТОР (СОРТИРОВКА ПО ПИРОГОВУ)
+             ===================================================================== -->
+        <section id="section-triage" class="tab-section space-y-5">
+            <!-- Сводка по сортировочным группам -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-3">
+                    <span class="text-[11px] text-slate-400 uppercase font-bold block">На связи</span>
+                    <span id="stat-total" class="text-2xl font-mono-tech font-bold text-white">5</span>
+                </div>
+                <div class="bg-red-950/35 border border-red-500/60 rounded-xl p-3">
+                    <span class="text-[11px] text-red-300 uppercase font-bold block">КРАСНЫЙ (1 оч.)</span>
+                    <span id="stat-red" class="text-2xl font-mono-tech font-bold text-red-400">2</span>
+                </div>
+                <div class="bg-amber-950/35 border border-amber-500/60 rounded-xl p-3">
+                    <span class="text-[11px] text-amber-300 uppercase font-bold block">ЖЕЛТЫЙ (2 оч.)</span>
+                    <span id="stat-yellow" class="text-2xl font-mono-tech font-bold text-amber-400">1</span>
+                </div>
+                <div class="bg-emerald-950/35 border border-emerald-500/50 rounded-xl p-3">
+                    <span class="text-[11px] text-emerald-300 uppercase font-bold block">ЗЕЛЕНЫЙ (Легк.)</span>
+                    <span id="stat-green" class="text-2xl font-mono-tech font-bold text-emerald-400">2</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-600 rounded-xl p-3">
+                    <span class="text-[11px] text-slate-400 uppercase font-bold block">ЧЕРНЫЙ (Агон.)</span>
+                    <span id="stat-black" class="text-2xl font-mono-tech font-bold text-slate-300">0</span>
+                </div>
+                <!-- Кнопки управления -->
+                <div class="col-span-2 sm:col-span-1 flex flex-col gap-1.5 justify-center">
+                    <button onclick="simulateShock()" class="w-full py-2 px-2.5 bg-amber-600 hover:bg-amber-500 active:scale-95 text-black font-extrabold text-[11px] uppercase rounded-lg transition shadow">
+                        ⚡ Симуляция шока
+                    </button>
+                    <button onclick="openAddSoldierModal()" class="w-full py-2 px-2.5 bg-[#2a3441] hover:bg-[#374454] active:scale-95 text-white font-bold text-[11px] uppercase rounded-lg border border-slate-600 transition">
+                        + Добавить бойца
+                    </button>
+                </div>
+            </div>
+
+            <!-- Сетка: Карточки бойцов + ИИ-Анализ и Радар сектора -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                
+                <!-- Левая колонка: Список личного состава (7 колонок) -->
+                <div class="lg:col-span-7 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300">Сортировка по Пирогову (Авто-приоритет ИИ)</h2>
+                        <button onclick="resetDemoData()" class="text-[11px] text-slate-500 hover:text-slate-300 underline">Сбросить данные</button>
+                    </div>
+                    <div id="soldiers-list" class="space-y-3">
+                        <!-- Генерируется JS -->
+                    </div>
+                </div>
+
+                <!-- Правая колонка: ИИ-Анализ выбранного бойца + Радар сектора (5 колонок) -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div id="ai-triage-panel" class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4 space-y-4">
+                        <!-- Генерируется JS -->
+                    </div>
+
+                    <!-- Тактический радар сектора -->
+                    <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Тактический радар сектора (Без GPS)</span>
+                            <span class="text-[11px] font-mono-tech text-[#9acd32]">Сетка: 100м</span>
+                        </div>
+                        <div id="tactical-radar" class="relative w-full h-56 bg-[#0b0e11] rounded-lg border border-[#2a3441] overflow-hidden">
+                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                <div class="w-44 h-44 rounded-full border border-[#6b8e23]/25"></div>
+                                <div class="w-24 h-24 rounded-full border border-[#6b8e23]/25 absolute"></div>
+                                <div class="w-full h-[1px] bg-[#6b8e23]/20 absolute"></div>
+                                <div class="h-full w-[1px] bg-[#6b8e23]/20 absolute"></div>
+                            </div>
+                            <div class="absolute top-2.5 left-2.5 flex items-center gap-1 bg-sky-950/90 border border-sky-500/50 px-2 py-0.5 rounded text-[10px] font-mono-tech text-sky-300">
+                                <span>✚ ТОЧКА ЭВАКУАЦИИ (ГНЕЗДО)</span>
+                            </div>
+                            <div id="radar-markers" class="absolute inset-0"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- =====================================================================
+             ВКЛАДКА 2: ГОЛОС ИИ И ФОРМА № 100
+             ===================================================================== -->
+        <section id="section-voice" class="tab-section hidden space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                
+                <!-- Левая колонка: Голосовой ввод доклада санинструктора (5 колонок) -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4 sm:p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400">Голосовой модуль ИИ (Офлайн)</h2>
+                            <span class="text-[11px] font-mono-tech text-slate-400">АППИ / ВМедА</span>
+                        </div>
+
+                        <!-- Кнопка микрофона -->
+                        <div class="bg-[#0b0e11] border border-[#2a3441] rounded-xl p-4 flex flex-col items-center justify-center text-center space-y-2.5">
+                            <button id="mic-toggle-btn" onclick="toggleVoiceSimulation()" class="w-20 h-20 rounded-full bg-amber-500/20 border-2 border-amber-500 flex items-center justify-center text-amber-400 hover:bg-amber-500/30 active:scale-95 transition">
+                                <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+                            </button>
+                            <div id="voice-wave-box" class="hidden flex items-center justify-center gap-1.5 h-7">
+                                <div class="voice-bar"></div>
+                                <div class="voice-bar"></div>
+                                <div class="voice-bar"></div>
+                                <div class="voice-bar"></div>
+                                <div class="voice-bar"></div>
+                            </div>
+                            <p id="voice-status-text" class="text-xs text-slate-400">Нажмите микрофон или выберите шаблон доклада санинструктора</p>
+                        </div>
+
+                        <!-- Готовые шаблоны докладов -->
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-slate-400 uppercase">Быстрые доклады санинструктора:</label>
+                            <div class="grid grid-cols-1 gap-2">
+                                <button onclick="applyVoicePreset('Позывной Сокол, рядовой. Осколочное слепое ранение правого бедра, наложен жгут в 14:15, введен промедол 20 мг, эвакуация в первую очередь на броне.')" class="text-left p-3 rounded-xl bg-[#1a2129] hover:bg-[#232c37] border border-[#2a3441] text-xs text-slate-200 transition leading-relaxed">
+                                    🎙️ «Позывной Сокол, рядовой. Осколочное слепое ранение правого бедра, наложен жгут в 14:15, введен промедол 20 мг, эвакуация в первую очередь на броне.»
+                                </button>
+                                <button onclick="applyVoicePreset('Позывной Гром, сержант. Пулевое касательное ранение грудной клетки справа, наложен окклюзионный пластырь, нефопам 1 мл, эвакуация во вторую очередь санитарный транспорт.')" class="text-left p-3 rounded-xl bg-[#1a2129] hover:bg-[#232c37] border border-[#2a3441] text-xs text-slate-200 transition leading-relaxed">
+                                    🎙️ «Позывной Гром, сержант. Пулевое касательное ранение грудной клетки справа, наложен окклюзионный пластырь, нефопам 1 мл, эвакуация во вторую очередь санитарный транспорт.»
+                                </button>
+                                <button onclick="applyVoicePreset('Позывной Ветер, ефрейтор. Минно-взрывная травма левой голени, тампонада гемостатиком и ППИ, жгут Эсмарха в 14:25, эвакуация в первую очередь на волокушах.')" class="text-left p-3 rounded-xl bg-[#1a2129] hover:bg-[#232c37] border border-[#2a3441] text-xs text-slate-200 transition leading-relaxed">
+                                    🎙️ «Позывной Ветер, ефрейтор. Минно-взрывная травма левой голени, тампонада гемостатиком и ППИ, жгут Эсмарха в 14:25, эвакуация в первую очередь на волокушах.»
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Поле текста доклада -->
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-slate-400 uppercase">Текст доклада (редактируемый):</label>
+                            <textarea id="voice-raw-input" rows="3" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="Опишите характер ранения, время жгута, препараты из АППИ..."></textarea>
+                            <button onclick="parseMedicalText()" class="w-full py-3.5 bg-[#6b8e23] hover:bg-[#7da42b] active:scale-95 text-white font-extrabold text-xs sm:text-sm uppercase rounded-xl transition shadow-lg">
+                                🧠 РАСПОЗНАТЬ И ЗАПОЛНИТЬ ФОРМУ 100
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Правая колонка: Карточка Форма № 100 (7 колонок) -->
+                <div class="lg:col-span-7">
+                    <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4 sm:p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2a3441] pb-3">
+                            <div>
+                                <span class="text-[11px] font-mono-tech text-[#9acd32] uppercase">ПЕРВИЧНАЯ МЕДИЦИНСКАЯ КАРТОЧКА (ВС РФ)</span>
+                                <h2 class="text-base sm:text-lg font-extrabold text-white">ФОРМА № 100</h2>
+                            </div>
+                            <select id="f100-priority" class="px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-red-950 text-red-300 border border-red-500/60 focus:outline-none">
+                                <option value="red">1-Я ОЧЕРЕДЬ (КРАСНЫЙ)</option>
+                                <option value="yellow">2-Я ОЧЕРЕДЬ (ЖЕЛТЫЙ)</option>
+                                <option value="green">ЛЕГКОРАНЕНЫЙ (ЗЕЛЕНЫЙ)</option>
+                                <option value="black">АГОНИРУЮЩИЙ (ЧЕРНЫЙ)</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                            <!-- Схема тела бойца (SVG) -->
+                            <div class="md:col-span-4 bg-[#0b0e11] border border-[#2a3441] rounded-xl p-3 flex flex-col items-center justify-between">
+                                <span class="text-[10px] font-mono-tech text-slate-400 uppercase">Локализация поражения</span>
+                                <svg viewBox="0 0 120 260" class="w-32 h-56 my-2">
+                                    <g fill="#1e293b" stroke="#475569" stroke-width="1.5">
+                                        <!-- Голова -->
+                                        <circle id="body-head" cx="60" cy="25" r="16" class="transition-colors duration-300"/>
+                                        <!-- Грудь и живот -->
+                                        <path id="body-chest" d="M38 48 L82 48 L78 125 L42 125 Z" class="transition-colors duration-300"/>
+                                        <!-- Левая рука (справа на схеме) -->
+                                        <path id="body-l-arm" d="M84 50 L102 115 L93 118 L79 62 Z" class="transition-colors duration-300"/>
+                                        <!-- Правая рука (слева на схеме) -->
+                                        <path id="body-r-arm" d="M36 50 L18 115 L27 118 L41 62 Z" class="transition-colors duration-300"/>
+                                        <!-- Левая нога (справа на схеме) -->
+                                        <path id="body-l-leg" d="M62 127 L80 127 L76 235 L63 235 Z" class="transition-colors duration-300"/>
+                                        <!-- Правая нога (слева на схеме) -->
+                                        <path id="body-r-leg" d="M40 127 L58 127 L57 235 L44 235 Z" fill="#ef4444" class="transition-colors duration-300"/>
+                                    </g>
+                                    <!-- Метка жгута -->
+                                    <rect id="tourniquet-marker" x="39" y="145" width="20" height="6" rx="2" fill="#f59e0b" class="animate-pulse"/>
+                                </svg>
+                                <span id="f100-zone-label" class="text-xs font-bold text-amber-400 text-center">Правое бедро</span>
+                            </div>
+
+                            <!-- Поля Формы 100 -->
+                            <div class="md:col-span-8 space-y-3">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div class="bg-[#1a2129] p-3 rounded-lg border border-[#2a3441]">
+                                        <span class="text-[10px] text-slate-400 uppercase block">Позывной / Звание</span>
+                                        <input id="f100-callsign" type="text" value="СОКОЛ, рядовой" class="bg-transparent font-bold text-white text-sm w-full focus:outline-none mt-0.5">
+                                    </div>
+                                    <div class="bg-[#1a2129] p-3 rounded-lg border border-[#2a3441]">
+                                        <span class="text-[10px] text-slate-400 uppercase block">Вид ранения / поражения</span>
+                                        <input id="f100-injury-type" type="text" value="Осколочное слепое ранение" class="bg-transparent font-bold text-white text-sm w-full focus:outline-none mt-0.5">
+                                    </div>
+                                </div>
+
+                                <div class="bg-[#1a2129] p-3 rounded-lg border border-[#2a3441]">
+                                    <span class="text-[10px] text-slate-400 uppercase block mb-1">Способ эвакуации (Транспорт):</span>
+                                    <select id="f100-transport" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-lg p-2 text-xs font-semibold text-white focus:outline-none">
+                                        <option value="Броня (БМП / МТ-ЛБ)">Броня (БМП / МТ-ЛБ / БТР)</option>
+                                        <option value="Санитарный транспорт (УАЗ / АС)">Санитарный транспорт (УАЗ / АС)</option>
+                                        <option value="Волокуши / Бескаркасные носилки">Волокуши / Бескаркасные носилки (вынос)</option>
+                                        <option value="НРТК (Наземный робот-эвакуатор)">НРТК (Беспилотная платформа)</option>
+                                    </select>
+                                </div>
+
+                                <!-- Живой таймер жгута -->
+                                <div id="f100-tourniquet-box" class="bg-amber-950/35 border border-amber-500/60 p-3 rounded-lg flex items-center justify-between">
+                                    <div>
+                                        <span class="text-[11px] text-amber-300 font-extrabold uppercase block">⚠️ Наложен жгут / турникет</span>
+                                        <span class="text-xs text-slate-300">Время наложения: <input id="f100-tq-time" type="text" value="14:15" class="bg-transparent font-mono-tech font-bold text-white w-14 border-b border-amber-500/50 focus:outline-none"></span>
+                                    </div>
+                                    <div class="text-right">
+                                        <span id="f100-tq-limit-label" class="text-[10px] text-amber-300 block">Лимит (лето 60м):</span>
+                                        <span id="f100-tq-countdown" class="font-mono-tech text-base font-extrabold text-amber-400">42:10</span>
+                                    </div>
+                                </div>
+
+                                <!-- Препараты из АППИ -->
+                                <div class="bg-[#1a2129] p-3 rounded-lg border border-[#2a3441]">
+                                    <span class="text-[10px] text-slate-400 uppercase block mb-1.5">Оказанная помощь (АППИ / Укладка):</span>
+                                    <div id="f100-meds-list" class="flex flex-wrap gap-1.5">
+                                        <span class="px-2.5 py-1 rounded bg-sky-950 text-sky-300 border border-sky-700/50 text-xs font-mono-tech">Промедол 20 мг (шприц-тюбик)</span>
+                                        <span class="px-2.5 py-1 rounded bg-amber-950 text-amber-300 border border-amber-700/50 text-xs font-mono-tech">Жгут кровоостанавливающий</span>
+                                    </div>
+                                </div>
+
+                                <!-- Подсказка ИИ по алгоритму КУЛАК — БАРИН -->
+                                <div class="bg-[#0b0e11] p-3 rounded-lg border border-[#6b8e23]/70">
+                                    <span class="text-[11px] font-extrabold text-[#9acd32] uppercase block mb-1">🤖 ИИ-Подсказка (КУЛАК — БАРИН):</span>
+                                    <p id="f100-ai-advice" class="text-xs text-slate-300 leading-relaxed">
+                                        Контроль жгута: убедиться в отсутствии пульса на стопе. Не забыть дублировать время наложения на лбу/щеке раненого. Утеплить термоодеялом (профилактика «Колотуна»).
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Кнопки действий -->
+                        <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button onclick="saveF100ToTriage()" class="py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold text-xs uppercase rounded-xl transition shadow-lg">
+                                💾 СОХРАНИТЬ В СПИСОК ТРИАЖА
+                            </button>
+                            <button onclick="copyF100Report()" class="py-3.5 px-4 bg-[#1a2129] hover:bg-[#252f3b] active:scale-95 border border-slate-600 text-amber-400 font-extrabold text-xs uppercase rounded-xl transition">
+                                📋 КОПИРОВАТЬ ДОКЛАД ДЛЯ РАЦИИ / ЧАТА
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- =====================================================================
+             ВКЛАДКА 3: СНАБЖЕНИЕ И АППИ (УЧЕТ МЕДИМУЩЕСТВА)
+             ===================================================================== -->
+        <section id="section-logistics" class="tab-section hidden space-y-5">
+            <!-- Панель ИИ-прогноза расхода -->
+            <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-extrabold text-white uppercase">ИИ-Расчет обеспеченности медимуществом и АППИ</h2>
+                        <p class="text-xs text-slate-400">Прогноз расхода табельных средств по численности подразделения и боевой обстановке</p>
+                    </div>
+                    <span class="px-3 py-1.5 rounded-lg bg-sky-950 border border-sky-700 text-sky-300 text-xs font-mono-tech">
+                        ЗАПАС АВТОНОМНОСТИ: <strong id="logistics-days-left" class="text-white text-sm">3.8 ДН.</strong>
+                    </span>
+                </div>
+
+                <!-- Слайдеры -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-[#0b0e11] p-4 rounded-xl border border-[#2a3441]">
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-bold">
+                            <span class="text-slate-300">Интенсивность обстановки:</span>
+                            <span id="intensity-label" class="text-amber-400">ВЫСОКАЯ (Штурм / Артобстрелы)</span>
+                        </div>
+                        <input id="combat-intensity" type="range" min="1" max="3" step="1" value="3" oninput="recalculateLogistics()" class="w-full">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono-tech">
+                            <span>1. НИЗКАЯ</span>
+                            <span>2. СРЕДНЯЯ</span>
+                            <span>3. ВЫСОКАЯ</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-bold">
+                            <span class="text-slate-300">Численность личного состава:</span>
+                            <span id="personnel-label" class="text-[#9acd32] font-mono-tech">90 чел.</span>
+                        </div>
+                        <input id="personnel-count" type="range" min="10" max="150" step="10" value="90" oninput="recalculateLogistics()" class="w-full">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono-tech">
+                            <span>10 (Отделение)</span>
+                            <span>80 (Рота)</span>
+                            <span>150 (Усил. рота)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Таблица имущества + Контроль сроков и заявка -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-8 bg-[#13181e] border border-[#2a3441] rounded-xl p-4 overflow-x-auto">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs sm:text-sm font-bold uppercase text-slate-300">Ведомость наличия имущества медпункта / АППИ</h3>
+                        <span class="text-[11px] text-slate-500">Автосохранение ВКЛ</span>
+                    </div>
+                    <table class="w-full text-left border-collapse min-w-[520px]">
+                        <thead>
+                            <tr class="border-b border-[#2a3441] text-[11px] font-mono-tech text-slate-400 uppercase">
+                                <th class="py-2 px-2">Наименование средства</th>
+                                <th class="py-2 px-2">В наличии</th>
+                                <th class="py-2 px-2">Расход/сут</th>
+                                <th class="py-2 px-2">Хватит на</th>
+                                <th class="py-2 px-2 text-right">Списать / Приход</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-tbody" class="divide-y divide-[#2a3441] text-xs sm:text-sm">
+                            <!-- Генерируется JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Правая колонка: Учетные препараты, сроки годности и сводная заявка -->
+                <div class="lg:col-span-4 space-y-4">
+                    <div class="bg-amber-950/25 border border-amber-500/50 rounded-xl p-4 space-y-2.5">
+                        <span class="text-amber-400 font-extrabold text-xs uppercase block">⚠️ Контроль сроков и учетных средств</span>
+                        <div class="space-y-2 text-xs">
+                            <div class="bg-[#0b0e11] p-2.5 rounded-lg border border-red-500/40 flex justify-between items-center">
+                                <div>
+                                    <p class="font-bold text-white">Промедол 2% 1 мл (Учетный)</p>
+                                    <p class="text-slate-400">Сейф медпункта • Строгий поштучный учет</p>
+                                </div>
+                                <span id="promedol-badge" class="text-red-400 font-mono-tech font-bold">15 шт.</span>
+                            </div>
+                            <div class="bg-[#0b0e11] p-2.5 rounded-lg border border-amber-500/40 flex justify-between items-center">
+                                <div>
+                                    <p class="font-bold text-white">Жгут Эсмарха (Партия №14)</p>
+                                    <p class="text-amber-300">Истекает срок хранения резины через 21 дн.</p>
+                                </div>
+                                <span class="text-amber-400 font-mono-tech font-bold">12 шт.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Сводная заявка -->
+                    <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4 space-y-3">
+                        <h3 class="text-xs font-extrabold uppercase text-[#9acd32]">Сводная заявка на пополнение (на 7 сут.)</h3>
+                        <ul id="supply-order-list" class="space-y-1.5 text-xs font-mono-tech text-slate-300 bg-[#0b0e11] p-3 rounded-lg border border-[#2a3441]">
+                            <!-- Генерируется JS -->
+                        </ul>
+                        <button onclick="copySupplyRequest()" class="w-full py-3.5 bg-[#6b8e23] hover:bg-[#7da42b] active:scale-95 text-white font-extrabold text-xs uppercase rounded-xl transition shadow">
+                            📋 СКОПИРОВАТЬ ЗАЯВКУ НАЧМЕДУ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- =====================================================================
+             ВКЛАДКА 4: АЛГОРИТМ «КУЛАК — БАРИН» (РОССИЙСКАЯ ТАКМЕД)
+             ===================================================================== -->
+        <section id="section-kulak" class="tab-section hidden space-y-5">
+            <div class="bg-[#13181e] border border-[#2a3441] rounded-xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white uppercase">Алгоритм первой помощи «КУЛАК — БАРИН»</h2>
+                        <p class="text-xs text-slate-400">Отечественный стандарт тактической медицины (ВМедА)</p>
+                    </div>
+                    <button onclick="resetKulakCheckboxes()" class="px-3 py-1.5 rounded-lg bg-[#1a2129] border border-[#2a3441] text-xs text-slate-300 hover:text-white">
+                        Сбросить отметки
+                    </button>
+                </div>
+
+                <!-- Переключатель тактических зон -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button onclick="setZoneMode('red')" id="zone-btn-red" class="p-3.5 rounded-xl border-2 border-red-500 bg-red-950/40 text-left transition">
+                        <span class="text-xs font-extrabold uppercase text-red-400 block">🔴 КРАСНАЯ ЗОНА (Под огнем)</span>
+                        <span class="text-[11px] text-slate-300">Только остановка массивного кровотечения (жгут) и эвакуация в укрытие</span>
+                    </button>
+                    <button onclick="setZoneMode('yellow')" id="zone-btn-yellow" class="p-3.5 rounded-xl border border-[#2a3441] bg-[#1a2129] text-left transition">
+                        <span class="text-xs font-extrabold uppercase text-amber-400 block">🟡 ЖЕЛТАЯ / ЗЕЛЕНАЯ ЗОНА (В укрытии)</span>
+                        <span class="text-[11px] text-slate-300">Полный цикл осмотра и помощи: КУЛАК — БАРИН</span>
+                    </button>
+                </div>
+
+                <!-- Контейнер шагов алгоритма -->
+                <div id="kulak-steps-container" class="space-y-4 pt-2">
+                    <!-- Генерируется JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ РАНЕНОГО -->
+    <div id="add-soldier-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#13181e] border border-[#2a3441] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-[#2a3441] pb-3">
+                <h3 class="font-extrabold text-white uppercase text-sm">Регистрация раненого / бойца</h3>
+                <button onclick="closeAddSoldierModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Позывной / Звание:</label>
+                    <input id="new-callsign" type="text" placeholder="Например: КРЕЧЕТ, мл. сержант" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-lg p-2.5 text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Характер поражения и помощь:</label>
+                    <input id="new-injury" type="text" placeholder="Например: Осколочное ранение плеча, ППИ" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-lg p-2.5 text-white">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Пульс (ЧСС):</label>
+                        <input id="new-hr" type="number" value="124" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-lg p-2.5 text-white font-mono-tech">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">SpO2 (%):</label>
+                        <input id="new-spo2" type="number" value="91" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-lg p-2.5 text-white font-mono-tech">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Давление (АД):</label>
+                        <input id="new-bp" type="text" value="90/60" class="w-full bg-[#0b0e11] border border-[#2a3441] rounded-lg p-2.5 text-white font-mono-tech">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                    <input id="new-has-tq" type="checkbox" class="w-4 h-4 accent-amber-500">
+                    <label for="new-has-tq" class="text-xs text-amber-300 font-semibold">Наложен жгут / турникет (включить таймер)</label>
+                </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeAddSoldierModal()" class="flex-1 py-3 bg-[#1a2129] text-slate-300 rounded-xl font-bold text-xs">Отмена</button>
+                <button onclick="confirmAddSoldier()" class="flex-1 py-3 bg-[#6b8e23] hover:bg-[#7da42b] text-white rounded-xl font-extrabold text-xs">Добавить в триаж</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         JAVASCRIPT ЛОГИКА + LOCALSTORAGE + OFFLINE SERVICE WORKER
+         ===================================================================== -->
+    <script>
+        // --- 0. ВСТРОЕННЫЙ SERVICE WORKER ДЛЯ АВТОНОМНОЙ РАБОТЫ БЕЗ СЕТИ ---
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+            const swCode = `
+                const CACHE_NAME = 'takmed-ai-offline-v1';
+                self.addEventListener('install', (e) => {
+                    self.skipWaiting();
+                });
+                self.addEventListener('fetch', (e) => {
+                    e.respondWith(
+                        caches.match(e.request).then((cached) => {
+                            return cached || fetch(e.request).then((response) => {
+                                return caches.open(CACHE_NAME).then((cache) => {
+                                    cache.put(e.request, response.clone());
+                                    return response;
+                                });
+                            }).catch(() => cached);
+                        })
+                    );
+                });
+            `;
+            try {
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(swUrl).catch(() => {});
+            } catch (e) {}
+        }
+
+        // --- 1. НАЧАЛЬНЫЕ ДАННЫЕ И LOCALSTORAGE ---
+        const DEFAULT_SOLDIERS = [
+            {
+                id: 1,
+                callsign: "СОКОЛ",
+                status: "red",
+                hr: 136,
+                spo2: 89,
+                bp: "85/50",
+                injury: "Осколочное слепое ранение правого бедра, наложен жгут (14:15)",
+                goldenHourLeft: 38,
+                tqMinutesElapsed: 18,
+                aiNote: "КРИТИЧЕСКИЙ РИСК: Выраженная тахикардия (136 уд/мин) и гипотония (85/50) — признаки геморрагического шока II–III ст. Эвакуация в 1-ю очередь на броне!",
+                x: 68, y: 34
+            },
+            {
+                id: 2,
+                callsign: "ГРОМ",
+                status: "red",
+                hr: 140,
+                spo2: 86,
+                bp: "80/45",
+                injury: "Пулевое ранение грудной клетки справа, окклюзионный пластырь",
+                goldenHourLeft: 29,
+                tqMinutesElapsed: null,
+                aiNote: "ВНИМАНИЕ ИИ: Падение SpO2 до 86% при ранении груди. Высокий риск напряженного пневмоторакса — контроль пластыря и готовность к декомпрессии.",
+                x: 74, y: 64
+            },
+            {
+                id: 3,
+                callsign: "БАРС",
+                status: "yellow",
+                hr: 104,
+                spo2: 95,
+                bp: "110/70",
+                injury: "Осколочное ранение левого предплечья, наложен ППИ, нефопам 1 мл",
+                goldenHourLeft: 52,
+                tqMinutesElapsed: null,
+                aiNote: "Состояние средней тяжести, гемодинамика стабильна. Кровотечение остановлено давящей повязкой (ППИ). Эвакуация во 2-ю очередь.",
+                x: 42, y: 56
+            },
+            {
+                id: 4,
+                callsign: "ТИХИЙ",
+                status: "green",
+                hr: 82,
+                spo2: 98,
+                bp: "125/80",
+                injury: "Без поражений (санинструктор группы)",
+                goldenHourLeft: 60,
+                tqMinutesElapsed: null,
+                aiNote: "Показатели в пределах физиологической нормы. В строю.",
+                x: 52, y: 44
+            },
+            {
+                id: 5,
+                callsign: "ВЕТЕР",
+                status: "green",
+                hr: 88,
+                spo2: 99,
+                bp: "120/75",
+                injury: "Легкая контузия, головная боль, остается в строю",
+                goldenHourLeft: 60,
+                tqMinutesElapsed: null,
+                aiNote: "Гемодинамика стабильна. Осмотр врача на этапе медпункта батальона.",
+                x: 32, y: 30
+            }
+        ];
+
+        const DEFAULT_INVENTORY = [
+            { id: 'esmarch', name: 'Жгут кровоостанавливающий Эсмарха', stock: 38, baseRate: 4, unit: 'шт.' },
+            { id: 'tq', name: 'Турникет кровоостанавливающий', stock: 26, baseRate: 3, unit: 'шт.' },
+            { id: 'ppi', name: 'ППИ (Пакет перевязочный индивид.)', stock: 65, baseRate: 7, unit: 'шт.' },
+            { id: 'hemo', name: 'Бинт гемостатический (Гемофлекс)', stock: 24, baseRate: 3, unit: 'уп.' },
+            { id: 'occl', name: 'Пластырь окклюзионный (комплект)', stock: 16, baseRate: 2, unit: 'шт.' },
+            { id: 'nefopam', name: 'Нефопам (шприц-тюбик 20 мг/мл)', stock: 40, baseRate: 4.5, unit: 'шт.' },
+            { id: 'promedol', name: 'Промедол 2% (учетный, шприц-тюбик)', stock: 15, baseRate: 2, unit: 'шт.' },
+            { id: 'splint', name: 'Шина иммобилизационная гибкая', stock: 14, baseRate: 1.5, unit: 'шт.' },
+            { id: 'therm', name: 'Покрывало спасательное (термоодеяло)', stock: 32, baseRate: 3.5, unit: 'шт.' },
+            { id: 'stretcher', name: 'Носилки бескаркасные / волокуши', stock: 8, baseRate: 1, unit: 'шт.' }
+        ];
+
+        // Алгоритм КУЛАК — БАРИН
+        const KULAK_BARIN_DATA = [
+            // Блок КУЛАК (Первичная стабилизация)
+            {
+                group: "КУЛАК",
+                letter: "К",
+                title: "Кровотечение (массивное)",
+                zone: "red",
+                badge: "КРАСНАЯ И ЖЕЛТАЯ ЗОНЫ",
+                color: "text-red-400 border-red-500/60 bg-red-950/30",
+                steps: [
+                    "При артериальном (фонтанирующем) кровотечении или быстро растущей луже крови — немедленно наложить жгут Эсмарха или турникет максимально высоко на конечность поверх одежды.",
+                    "Затянуть до полной остановки кровотечения и исчезновения пульса ниже жгута.",
+                    "Обязательно зафиксировать точное время наложения жгута (на лбу, щеке, одежде или карточке Ф-100). Лимит: до 60 мин летом, до 30 мин зимой.",
+                    "При ранении в узловые зоны (пах, подмышка, шея) — тугая тампонада раны гемостатическим бинтом или ППИ с прямым давлением минимум 3 минуты."
+                ]
+            },
+            {
+                group: "КУЛАК",
+                letter: "У",
+                title: "Удушье (проходимость дыхательных путей)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-amber-400 border-amber-500/60 bg-amber-950/20",
+                steps: [
+                    "Проверить сознание раненого (оклик, легкое похлопывание по плечам).",
+                    "Очистить ротовую полость пальцем, обернутым бинтом, от крови, слизи, рвотных масс, выбитых зубов и грунта.",
+                    "Если раненый без сознания, но дышит — ввести смазанный назофарингеальный воздуховод и уложить бойца в устойчивое боковое (восстановительное) положение.",
+                    "При ранении челюсти в сознании — разрешить сидеть с наклоном головы вперед."
+                ]
+            },
+            {
+                group: "КУЛАК",
+                letter: "Л",
+                title: "Лёгкие (дыхание и грудная клетка)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-sky-400 border-sky-500/60 bg-sky-950/20",
+                steps: [
+                    "Осмотреть грудную клетку спереди, со спины и с боков (искать входное и выходное отверстия).",
+                    "При любом проникающем ранении груди немедленно заклеить рану окклюзионным пластырем (на выдохе раненого).",
+                    "Контролировать признаки напряженного пневмоторакса: нарастающая одышка, синюшность губ, набухание вен шеи, падение сатурации SpO2.",
+                    "При наличии подготовки — выполнить декомпрессию плевральной полости во 2-м межреберье по среднеключичной линии."
+                ]
+            },
+            {
+                group: "КУЛАК",
+                letter: "А",
+                title: "Артерии и вены (кровообращение и контроль жгутов)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-purple-400 border-purple-500/60 bg-purple-950/20",
+                steps: [
+                    "Проверить все ранее наложенные жгуты. Оценить, не возобновилось ли кровотечение.",
+                    "Если с момента наложения жгута прошло менее 60 мин (лето) / 30 мин (зима) и нет ампутации — выполнить конверсию: затампонировать рану гемостатиком, наложить давящую повязку (ППИ) и плавно ослабить жгут, оставив его на конечности.",
+                    "Оценить пульс на лучевой артерии (отсутствие пульса на запястье = АД ниже 80 мм рт. ст., тяжелый шок).",
+                    "При подозрении на перелом костей таза — наложить тазовый бандаж или тугую стяжку на уровне больших вертелов."
+                ]
+            },
+            {
+                group: "КУЛАК",
+                letter: "К",
+                title: "Колотун (профилактика гипотермии)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-cyan-400 border-cyan-500/60 bg-cyan-950/20",
+                steps: [
+                    "Кровопотеря вызывает резкое падение температуры тела даже в теплую погоду, что блокирует свертываемость крови.",
+                    "Изолировать раненого от холодной земли (каремат, носилки, бронежилет).",
+                    "По возможности снять мокрую одежду, плотно укутать спасательным термоодеялом (фольгой к телу) и эвакуационным мешком."
+                ]
+            },
+            // Блок БАРИН (Вторичная помощь и подготовка к эвакуации)
+            {
+                group: "БАРИН",
+                letter: "Б",
+                title: "Боль (обезболивание из АППИ)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-rose-400 border-rose-500/60 bg-rose-950/20",
+                steps: [
+                    "При сильной боли ввести обезболивающее из аптечки АППИ (нефопам 20 мг/1 мл или промедол 2% 1 мл внутримышечно в бедро или плечо).",
+                    "Пустой шприц-тюбик приколоть к одежде раненого на груди и записать время введения в карточку Ф-100."
+                ]
+            },
+            {
+                group: "БАРИН",
+                letter: "А",
+                title: "Антибиотики и антисептика",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-teal-400 border-teal-500/60 bg-teal-950/20",
+                steps: [
+                    "Обработать кожу вокруг ран антисептиком (не заливать спирт/йод внутрь глубокой раны!).",
+                    "При проникающих ранениях и открытых переломах дать таблетированный антибиотик широкого спектра из укладки (если раненый в сознании и нет ранения живота)."
+                ]
+            },
+            {
+                group: "БАРИН",
+                letter: "Р",
+                title: "Раны и переломы (иммобилизация)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-orange-400 border-orange-500/60 bg-orange-950/20",
+                steps: [
+                    "Осмотреть бойца с головы до ног, наложить асептические повязки (ППИ) на все вторичные осколочные раны и ожоги.",
+                    "Выполнить иммобилизацию переломов гибкой шиной, шиной Крамера или подручными средствами с фиксацией двух соседних суставов."
+                ]
+            },
+            {
+                group: "БАРИН",
+                letter: "И",
+                title: "Инфузия (восполнение ОЦК)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ ЗОНА",
+                color: "text-indigo-400 border-indigo-500/60 bg-indigo-950/20",
+                steps: [
+                    "При признаках геморрагического шока (и наличии квалификации) обеспечить венозный или внутрикостный доступ.",
+                    "Ввести транексамовую кислоту (1000 мг в первые 3 часа после ранения) и начать инфузионную терапию подогретыми растворами по показаниям."
+                ]
+            },
+            {
+                group: "БАРИН",
+                letter: "Н",
+                title: "Носилки и эвакуация (наблюдение)",
+                zone: "yellow",
+                badge: "ЖЕЛТАЯ И ЗЕЛЕНАЯ ЗОНЫ",
+                color: "text-emerald-400 border-emerald-500/60 bg-emerald-950/20",
+                steps: [
+                    "Уложить раненого на бескаркасные носилки или волокуши, надежно зафиксировать ремнями.",
+                    "Оформить первичную медицинскую карточку (Форма № 100) и передать доклад на этап эвакуации.",
+                    "До прибытия транспорта непрерывно контролировать сознание, дыхание и время наложенного жгута."
+                ]
+            }
+        ];
+
+        // Загрузка состояния из LocalStorage
+        let soldiers = JSON.parse(localStorage.getItem('takmed_soldiers')) || JSON.parse(JSON.stringify(DEFAULT_SOLDIERS));
+        let inventoryItems = JSON.parse(localStorage.getItem('takmed_inventory')) || JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
+        let isWinterSeason = JSON.parse(localStorage.getItem('takmed_winter')) || false;
+        let checkedKulakSteps = JSON.parse(localStorage.getItem('takmed_kulak_checks')) || {};
+        let selectedSoldierId = soldiers[0]?.id || 1;
+        let currentZoneMode = 'red'; // 'red' или 'yellow'
+
+        function saveState() {
+            localStorage.setItem('takmed_soldiers', JSON.stringify(soldiers));
+            localStorage.setItem('takmed_inventory', JSON.stringify(inventoryItems));
+            localStorage.setItem('takmed_winter', JSON.stringify(isWinterSeason));
+            localStorage.setItem('takmed_kulak_checks', JSON.stringify(checkedKulakSteps));
+        }
+
+        function resetDemoData() {
+            soldiers = JSON.parse(JSON.stringify(DEFAULT_SOLDIERS));
+            inventoryItems = JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
+            checkedKulakSteps = {};
+            selectedSoldierId = 1;
+            saveState();
+            renderTriage();
+            recalculateLogistics();
+            renderKulakBarin();
+            showToast('Демонстрационные данные восстановлены.', 'info');
+        }
+
+        // --- 2. ОБЩИЕ ФУНКЦИИ ИНТЕРФЕЙСА ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('system-clock').textContent = now.toTimeString().split(' ')[0];
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function toggleSeason() {
+            isWinterSeason = !isWinterSeason;
+            saveState();
+            updateSeasonUI();
+            renderTriage();
+            showToast(isWinterSeason
+                ? '❄️ ЗИМНИЙ РЕЖИМ: Лимит наложения жгута снижен до 30 минут!'
+                : '☀️ ЛЕТНИЙ РЕЖИМ: Лимит наложения жгута установлен на 60 минут.', 'warning');
+        }
+
+        function updateSeasonUI() {
+            const btn = document.getElementById('season-btn');
+            const f100Label = document.getElementById('f100-tq-limit-label');
+            if (isWinterSeason) {
+                btn.innerHTML = '<span>❄️ ЗИМА (30м)</span>';
+                btn.className = 'px-2.5 py-1.5 rounded-lg bg-sky-950 border border-sky-500 text-sky-300 transition flex items-center gap-1';
+                if (f100Label) f100Label.textContent = 'Лимит (зима 30м):';
+            } else {
+                btn.innerHTML = '<span>☀️ ЛЕТО (60м)</span>';
+                btn.className = 'px-2.5 py-1.5 rounded-lg bg-[#1a2129] border border-[#2a3441] text-amber-300 hover:border-amber-500 transition flex items-center gap-1';
+                if (f100Label) f100Label.textContent = 'Лимит (лето 60м):';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                info: 'bg-[#1a2129] border-sky-500 text-white',
+                success: 'bg-emerald-950 border-emerald-500 text-emerald-100',
+                warning: 'bg-amber-950 border-amber-500 text-amber-100',
+                danger: 'bg-red-950 border-red-500 text-red-100'
+            };
+            toast.className = `pointer-events-auto p-3.5 rounded-xl border shadow-2xl text-xs font-semibold transition-all ${styles[type]}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`section-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = "nav-btn flex items-center justify-center gap-2 p-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all border bg-[#1a2129] border-[#2a3441] text-slate-300 hover:border-slate-500";
+            });
+            document.getElementById(`tab-btn-${tabName}`).className = "nav-btn flex items-center justify-center gap-2 p-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all border bg-[#6b8e23]/25 border-[#9acd32] text-white shadow-lg";
+        }
+
+        // --- 3. ЛОГИКА ВКЛАДКИ 1: ТРИАЖ ПО ПИРОГОВУ И СЕКТОР ---
+        function renderTriage() {
+            const order = { red: 1, yellow: 2, green: 3, black: 4 };
+            soldiers.sort((a, b) => order[a.status] - order[b.status]);
+
+            document.getElementById('stat-total').textContent = soldiers.length;
+            document.getElementById('stat-red').textContent = soldiers.filter(s => s.status === 'red').length;
+            document.getElementById('stat-yellow').textContent = soldiers.filter(s => s.status === 'yellow').length;
+            document.getElementById('stat-green').textContent = soldiers.filter(s => s.status === 'green').length;
+            document.getElementById('stat-black').textContent = soldiers.filter(s => s.status === 'black').length;
+
+            const listContainer = document.getElementById('soldiers-list');
+            const radarContainer = document.getElementById('radar-markers');
+            listContainer.innerHTML = '';
+            radarContainer.innerHTML = '';
+
+            const tqLimit = isWinterSeason ? 30 : 60;
+
+            soldiers.forEach(s => {
+                const isSelected = s.id === selectedSoldierId;
+                const badgeMap = {
+                    red: { label: 'КРАСНЫЙ (1 ОЧ.)', bg: 'bg-red-500/20 text-red-400 border-red-500', dot: 'bg-red-500 status-pulse-red', border: isSelected ? 'border-red-500 bg-red-950/25' : 'border-red-500/40 bg-[#13181e]' },
+                    yellow: { label: 'ЖЕЛТЫЙ (2 ОЧ.)', bg: 'bg-amber-500/20 text-amber-400 border-amber-500', dot: 'bg-amber-400', border: isSelected ? 'border-amber-500 bg-amber-950/25' : 'border-amber-500/40 bg-[#13181e]' },
+                    green: { label: 'ЗЕЛЕНЫЙ', bg: 'bg-emerald-500/20 text-emerald-400 border-emerald-500', dot: 'bg-emerald-400', border: isSelected ? 'border-emerald-500 bg-emerald-950/25' : 'border-[#2a3441] bg-[#13181e]' },
+                    black: { label: 'ЧЕРНЫЙ', bg: 'bg-slate-700/40 text-slate-300 border-slate-500', dot: 'bg-slate-400', border: isSelected ? 'border-slate-400 bg-slate-900' : 'border-slate-700 bg-[#13181e]' }
+                }[s.status];
+
+                // Проверка таймера жгута
+                let tqBadgeHtml = '';
+                if (s.tqMinutesElapsed !== null && s.tqMinutesElapsed !== undefined) {
+                    const remaining = tqLimit - s.tqMinutesElapsed;
+                    const isCriticalTq = remaining <= 12;
+                    tqBadgeHtml = `<span class="px-2 py-0.5 rounded text-[11px] font-mono-tech font-bold ${isCriticalTq ? 'bg-red-600 text-white animate-pulse' : 'bg-amber-950 text-amber-300 border border-amber-500/50'}">⏱ Жгут: ${s.tqMinutesElapsed}/${tqLimit} мин</span>`;
+                }
+
+                const card = document.createElement('div');
+                card.onclick = () => { selectedSoldierId = s.id; renderTriage(); };
+                card.className = `p-3.5 rounded-xl border transition cursor-pointer hover:border-slate-400 ${badgeMap.border}`;
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full ${badgeMap.dot}"></span>
+                            <span class="font-extrabold text-white text-sm sm:text-base">${s.callsign}</span>
+                            <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded border ${badgeMap.bg}">${badgeMap.label}</span>
+                            ${tqBadgeHtml}
+                        </div>
+                        <div class="flex items-center gap-2.5 font-mono-tech text-xs">
+                            <span class="${s.hr > 120 ? 'text-red-400 font-bold' : 'text-slate-300'}">ЧСС ${s.hr}</span>
+                            <span class="${s.spo2 < 92 ? 'text-red-400 font-bold' : 'text-sky-400'}">SpO2 ${s.spo2}%</span>
+                            <span class="text-slate-300">АД ${s.bp}</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-300">${s.injury}</p>
+                `;
+                listContainer.appendChild(card);
+
+                // Маркер на радаре
+                const marker = document.createElement('button');
+                marker.onclick = () => { selectedSoldierId = s.id; renderTriage(); };
+                marker.style.left = `${s.x}%`;
+                marker.style.top = `${s.y}%`;
+                marker.className = 'absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus:outline-none';
+                marker.innerHTML = `
+                    <span class="w-3.5 h-3.5 rounded-full border-2 border-[#0b0e11] ${badgeMap.dot} ${isSelected ? 'scale-125 ring-2 ring-white' : ''}"></span>
+                    <span class="mt-0.5 px-1.5 rounded bg-[#0b0e11]/90 text-[10px] font-mono-tech font-bold ${isSelected ? 'text-amber-400 border border-amber-500/60' : 'text-slate-300'}">${s.callsign}</span>
+                `;
+                radarContainer.appendChild(marker);
+            });
+
+            renderAiTriagePanel();
+        }
+
+        function renderAiTriagePanel() {
+            const s = soldiers.find(item => item.id === selectedSoldierId) || soldiers[0];
+            if (!s) return;
+
+            const panel = document.getElementById('ai-triage-panel');
+            const goldenColor = s.goldenHourLeft <= 35 ? 'text-red-400' : (s.goldenHourLeft < 60 ? 'text-amber-400' : 'text-emerald-400');
+
+            panel.innerHTML = `
+                <div class="flex items-center justify-between border-b border-[#2a3441] pb-2.5">
+                    <div>
+                        <span class="text-[10px] font-mono-tech text-[#9acd32] uppercase block">АНАЛИЗ ИИ (ВМедА)</span>
+                        <h3 class="text-base font-extrabold text-white">Боец: ${s.callsign}</h3>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-400 block">«ЗОЛОТОЙ ЧАС»</span>
+                        <span class="font-mono-tech text-lg font-extrabold ${goldenColor}">${s.goldenHourLeft} мин</span>
+                    </div>
+                </div>
+
+                <div class="bg-[#0b0e11] p-3 rounded-lg border border-[#2a3441] text-xs text-slate-200 leading-relaxed">
+                    ${s.aiNote}
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="requestEvac('${s.callsign}')" class="py-3 px-3 bg-red-600 hover:bg-red-500 active:scale-95 text-white font-extrabold text-xs uppercase rounded-xl transition">
+                        🚑 ВЫЗОВ ЭВАКУАЦИИ
+                    </button>
+                    <button onclick="openSoldierInF100(${s.id})" class="py-3 px-3 bg-[#1a2129] hover:bg-[#252f3b] border border-[#2a3441] text-amber-400 font-bold text-xs uppercase rounded-xl transition">
+                        📋 В ФОРМУ № 100
+                    </button>
+                </div>
+            `;
+        }
+
+        function simulateShock() {
+            const target = soldiers.find(s => s.status === 'yellow') || soldiers.find(s => s.status === 'green');
+            if (!target) {
+                showToast('Все бойцы уже переведены в группу 1-й очереди.', 'warning');
+                return;
+            }
+            target.status = 'red';
+            target.hr = 142;
+            target.spo2 = 87;
+            target.bp = '80/45';
+            target.goldenHourLeft = 28;
+            target.aiNote = `ТРЕВОГА ИИ: Резкое падение АД (80/45) и рост ЧСС до 142 у бойца ${target.callsign}! Признаки внутреннего кровотечения и геморрагического шока. Срочная эвакуация в 1-ю очередь!`;
+            selectedSoldierId = target.id;
+            saveState();
+            renderTriage();
+            showToast(`⚠️ ТРЕВОГА! У бойца ${target.callsign} развивается геморрагический шок!`, 'danger');
+        }
+
+        function requestEvac(callsign) {
+            showToast(`🚑 Запрос на эвакуацию позывного «${callsign}» с координатами передан на КСП!`, 'success');
+        }
+
+        function openSoldierInF100(id) {
+            const s = soldiers.find(item => item.id === id);
+            if (!s) return;
+            document.getElementById('voice-raw-input').value = `Позывной ${s.callsign}. ${s.injury}.`;
+            parseMedicalText();
+            switchTab('voice');
+        }
+
+        // Модалка добавления бойца
+        function openAddSoldierModal() { document.getElementById('add-soldier-modal').classList.remove('hidden'); }
+        function closeAddSoldierModal() { document.getElementById('add-soldier-modal').classList.add('hidden'); }
+        function confirmAddSoldier() {
+            const callsign = (document.getElementById('new-callsign').value || 'КРЕЧЕТ').toUpperCase();
+            const injury = document.getElementById('new-injury').value || 'Осколочное ранение конечности, ППИ';
+            const hr = parseInt(document.getElementById('new-hr').value) || 115;
+            const spo2 = parseInt(document.getElementById('new-spo2').value) || 93;
+            const bp = document.getElementById('new-bp').value || '95/60';
+            const hasTq = document.getElementById('new-has-tq').checked;
+
+            let status = 'green';
+            if (hr > 125 || spo2 < 92 || hasTq) status = 'red';
+            else if (hr > 100 || spo2 < 96) status = 'yellow';
+
+            const newId = Date.now();
+            soldiers.push({
+                id: newId,
+                callsign,
+                status,
+                hr,
+                spo2,
+                bp,
+                injury,
+                goldenHourLeft: status === 'red' ? 35 : 55,
+                tqMinutesElapsed: hasTq ? 5 : null,
+                aiNote: status === 'red'
+                    ? `ОЦЕНКА ИИ: Критические показатели (ЧСС ${hr}, SpO2 ${spo2}%). Требуется контроль по алгоритму КУЛАК—БАРИН и эвакуация в 1-ю очередь.`
+                    : `ОЦЕНКА ИИ: Показатели умеренно изменены. Контроль повязки и плановый вывоз.`,
+                x: Math.floor(Math.random() * 55) + 22,
+                y: Math.floor(Math.random() * 55) + 22
+            });
+            selectedSoldierId = newId;
+            saveState();
+            closeAddSoldierModal();
+            renderTriage();
+            showToast(`Боец ${callsign} внесен в список триажа.`, 'success');
+        }
+
+        // --- 4. ЛОГИКА ВКЛАДКИ 2: ГОЛОС ИИ И ФОРМА № 100 ---
+        let voiceSimActive = false;
+        function toggleVoiceSimulation() {
+            voiceSimActive = !voiceSimActive;
+            const waveBox = document.getElementById('voice-wave-box');
+            const statusText = document.getElementById('voice-status-text');
+            const btn = document.getElementById('mic-toggle-btn');
+
+            if (voiceSimActive) {
+                waveBox.classList.remove('hidden');
+                statusText.textContent = 'Идет запись голоса санинструктора...';
+                statusText.className = 'text-xs text-amber-400 font-bold';
+                btn.classList.add('ring-4', 'ring-amber-500/40');
+
+                setTimeout(() => {
+                    if (voiceSimActive) {
+                        toggleVoiceSimulation();
+                        applyVoicePreset('Позывной Сокол, рядовой. Осколочное слепое ранение правого бедра, наложен жгут в 14:15, введен промедол 20 мг, эвакуация в первую очередь на броне.');
+                    }
+                }, 2000);
+            } else {
+                waveBox.classList.add('hidden');
+                statusText.textContent = 'Нажмите микрофон или выберите шаблон доклада санинструктора';
+                statusText.className = 'text-xs text-slate-400';
+                btn.classList.remove('ring-4', 'ring-amber-500/40');
+            }
+        }
+
+        function applyVoicePreset(text) {
+            document.getElementById('voice-raw-input').value = text;
+            parseMedicalText();
+        }
+
+        function parseMedicalText() {
+            const raw = document.getElementById('voice-raw-input').value.trim();
+            if (!raw) {
+                showToast('Введите или продиктуйте текст доклада.', 'warning');
+                return;
+            }
+            const lower = raw.toLowerCase();
+
+            // 1. Позывной и звание
+            const callsignMatch = raw.match(/позывной\s+([а-яёa-z0-9-]+(?:,\s*[а-яё\s]+)?)/i);
+            const callsignVal = callsignMatch ? callsignMatch[1].trim() : 'БОЕЦ (Б/Н)';
+            document.getElementById('f100-callsign').value = callsignVal.toUpperCase();
+
+            // 2. Вид ранения
+            let injuryType = 'Сочетанное ранение';
+            if (lower.includes('осколочн')) injuryType = 'Осколочное слепое ранение';
+            if (lower.includes('пулев')) injuryType = 'Пулевое ранение';
+            if (lower.includes('минно-взрыв') || lower.includes('мвт')) injuryType = 'Минно-взрывная травма (МВТ)';
+            if (lower.includes('контуз')) injuryType = 'Баротравма / Контузия';
+            document.getElementById('f100-injury-type').value = injuryType;
+
+            // 3. Очередность эвакуации
+            const prioritySelect = document.getElementById('f100-priority');
+            if (lower.includes('первую очередь') || lower.includes('жгут') || lower.includes('турникет')) {
+                prioritySelect.value = 'red';
+                prioritySelect.className = 'px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-red-950 text-red-300 border border-red-500/60 focus:outline-none';
+            } else if (lower.includes('вторую очередь')) {
+                prioritySelect.value = 'yellow';
+                prioritySelect.className = 'px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-amber-950 text-amber-300 border border-amber-500/60 focus:outline-none';
+            }
+
+            // 4. Транспорт
+            const transportSelect = document.getElementById('f100-transport');
+            if (lower.includes('брон')) transportSelect.value = 'Броня (БМП / МТ-ЛБ)';
+            else if (lower.includes('санитарн')) transportSelect.value = 'Санитарный транспорт (УАЗ / АС)';
+            else if (lower.includes('волокуш') || lower.includes('носилк')) transportSelect.value = 'Волокуши / Бескаркасные носилки';
+
+            // 5. Подсветка зоны на SVG-силуэте
+            const parts = ['body-head', 'body-chest', 'body-l-arm', 'body-r-arm', 'body-l-leg', 'body-r-leg'];
+            parts.forEach(p => document.getElementById(p).setAttribute('fill', '#1e293b'));
+            let zoneText = 'Множественное поражение';
+
+            if (lower.includes('правого бедра') || lower.includes('правой голени') || lower.includes('правой ноге')) {
+                document.getElementById('body-r-leg').setAttribute('fill', '#ef4444');
+                zoneText = 'Правая нижняя конечность';
+            } else if (lower.includes('левой голени') || lower.includes('левого бедра') || lower.includes('левой ноге')) {
+                document.getElementById('body-l-leg').setAttribute('fill', '#ef4444');
+                zoneText = 'Левая нижняя конечность';
+            } else if (lower.includes('грудн')) {
+                document.getElementById('body-chest').setAttribute('fill', '#ef4444');
+                zoneText = 'Грудная клетка';
+            } else if (lower.includes('голов') || lower.includes('лиц')) {
+                document.getElementById('body-head').setAttribute('fill', '#ef4444');
+                zoneText = 'Голова / Шея';
+            } else if (lower.includes('плеч') || lower.includes('предплеч') || lower.includes('рук')) {
+                document.getElementById('body-l-arm').setAttribute('fill', '#ef4444');
+                zoneText = 'Верхняя конечность';
+            }
+            document.getElementById('f100-zone-label').textContent = zoneText;
+
+            // 6. Жгут / Турникет
+            const tqBox = document.getElementById('f100-tourniquet-box');
+            const tqMarker = document.getElementById('tourniquet-marker');
+            const timeMatch = raw.match(/(\d{1,2}:\d{2})/);
+            if (lower.includes('жгут') || lower.includes('турникет')) {
+                tqBox.classList.remove('hidden');
+                tqMarker.classList.remove('hidden');
+                document.getElementById('f100-tq-time').value = timeMatch ? timeMatch[1] : '14:20';
+                document.getElementById('f100-tq-countdown').textContent = isWinterSeason ? '22:00' : '48:00';
+            } else {
+                tqBox.classList.add('hidden');
+                tqMarker.classList.add('hidden');
+            }
+
+            // 7. Препараты из АППИ
+            const meds = [];
+            if (lower.includes('промедол')) meds.push('Промедол 20 мг (шприц-тюбик)');
+            if (lower.includes('нефопам')) meds.push('Нефопам 1 мл (шприц-тюбик)');
+            if (lower.includes('ппи')) meds.push('ППИ (давящая повязка)');
+            if (lower.includes('гемостатик')) meds.push('Тампонада гемостатиком');
+            if (lower.includes('окклюзион')) meds.push('Окклюзионный пластырь');
+            if (lower.includes('жгут') || lower.includes('турникет')) meds.push('Жгут / Турникет');
+            if (meds.length === 0) meds.push('Первичная обработка, ППИ');
+
+            document.getElementById('f100-meds-list').innerHTML = meds.map(m =>
+                `<span class="px-2.5 py-1 rounded bg-sky-950 text-sky-300 border border-sky-700/50 text-xs font-mono-tech">${m}</span>`
+            ).join('');
+
+            // 8. Подсказка КУЛАК — БАРИН
+            let advice = 'Проверить пульс ниже повязки, укрыть термоодеялом («Колотун»), подготовить носилки.';
+            if (lower.includes('грудн')) {
+                advice = 'Этап «Л — Лёгкие»: контроль герметичности окклюзионного пластыря. Транспортировка на пораженном боку или полусидя.';
+            } else if (lower.includes('жгут') || lower.includes('турникет')) {
+                advice = 'Этап «К — Кровотечение / А — Артерии»: время жгута записано. При эвакуации свыше ' + (isWinterSeason ? '30' : '60') + ' мин рассмотреть конверсию на тампонаду.';
+            }
+            document.getElementById('f100-ai-advice').textContent = advice;
+
+            showToast('Форма № 100 автоматически заполнена!', 'success');
+        }
+
+        function saveF100ToTriage() {
+            const rawCallsign = document.getElementById('f100-callsign').value.split(',')[0].trim().toUpperCase();
+            const injury = `${document.getElementById('f100-injury-type').value} (${document.getElementById('f100-zone-label').textContent})`;
+            const status = document.getElementById('f100-priority').value;
+            const hasTq = !document.getElementById('f100-tourniquet-box').classList.contains('hidden');
+
+            const existing = soldiers.find(s => s.callsign === rawCallsign);
+            if (existing) {
+                existing.injury = injury;
+                existing.status = status;
+                if (hasTq && existing.tqMinutesElapsed === null) existing.tqMinutesElapsed = 10;
+                selectedSoldierId = existing.id;
+            } else {
+                const newId = Date.now();
+                soldiers.push({
+                    id: newId,
+                    callsign: rawCallsign,
+                    status,
+                    hr: status === 'red' ? 132 : 102,
+                    spo2: status === 'red' ? 90 : 95,
+                    bp: status === 'red' ? '88/55' : '110/70',
+                    injury,
+                    goldenHourLeft: status === 'red' ? 40 : 55,
+                    tqMinutesElapsed: hasTq ? 10 : null,
+                    aiNote: 'Карточка Ф-100 сформирована голосовым модулем ИИ.',
+                    x: 56, y: 42
+                });
+                selectedSoldierId = newId;
+            }
+            saveState();
+            renderTriage();
+            switchTab('triage');
+            showToast(`Карточка Ф-100 (${rawCallsign}) сохранена в память и передана в триаж!`, 'success');
+        }
+
+        function copyF100Report() {
+            const callsign = document.getElementById('f100-callsign').value;
+            const injury = document.getElementById('f100-injury-type').value;
+            const zone = document.getElementById('f100-zone-label').textContent;
+            const tqTime = document.getElementById('f100-tq-time').value;
+            const transport = document.getElementById('f100-transport').value;
+            const meds = Array.from(document.getElementById('f100-meds-list').children).map(el => el.textContent).join(', ');
+
+            const reportText = `📋 ДОКЛАД Ф-100 (ТАКМЕД ИИ)\n• Позывной: ${callsign}\n• Поражение: ${injury} (${zone})\n• Жгут: ${tqTime}\n• Помощь (АППИ): ${meds}\n• Эвакуация: ${transport}`;
+
+            copyToClipboard(reportText, 'Сводка по Форме № 100 скопирована в буфер обмена!');
+        }
+
+        // --- 5. ЛОГИКА ВКЛАДКИ 3: СНАБЖЕНИЕ И АППИ ---
+        function recalculateLogistics() {
+            const intensity = parseInt(document.getElementById('combat-intensity').value);
+            const personnel = parseInt(document.getElementById('personnel-count').value);
+
+            const intensityNames = {
+                1: 'НИЗКАЯ (Оборона / Позиционная)',
+                2: 'СРЕДНЯЯ (Разведка / Обстрелы)',
+                3: 'ВЫСОКАЯ (Штурм / Интенсивные бои)'
+            };
+            const multipliers = { 1: 0.4, 2: 0.85, 3: 1.5 };
+
+            document.getElementById('intensity-label').textContent = intensityNames[intensity];
+            document.getElementById('personnel-label').textContent = `${personnel} чел.`;
+
+            const scale = (personnel / 90) * multipliers[intensity];
+            const tbody = document.getElementById('inventory-tbody');
+            const orderList = document.getElementById('supply-order-list');
+            tbody.innerHTML = '';
+            orderList.innerHTML = '';
+
+            let minDays = 999;
+
+            inventoryItems.forEach((item, idx) => {
+                if (item.id === 'promedol') {
+                    const promBadge = document.getElementById('promedol-badge');
+                    if (promBadge) promBadge.textContent = `${item.stock} шт.`;
+                }
+
+                const dailyRate = Math.max(0.3, (item.baseRate * scale)).toFixed(1);
+                const daysLeft = (item.stock / dailyRate).toFixed(1);
+                if (parseFloat(daysLeft) < minDays) minDays = parseFloat(daysLeft);
+
+                const isLow = parseFloat(daysLeft) < 4;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-[#1a2129]/60 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-2 font-semibold text-white">${item.name}</td>
+                    <td class="py-3 px-2 font-mono-tech font-bold text-slate-200">${item.stock} ${item.unit}</td>
+                    <td class="py-3 px-2 font-mono-tech text-slate-400">~${dailyRate}/сут</td>
+                    <td class="py-3 px-2 font-mono-tech font-bold ${isLow ? 'text-red-400' : 'text-emerald-400'}">${daysLeft} дн.</td>
+                    <td class="py-3 px-2 text-right">
+                        <div class="inline-flex items-center gap-1">
+                            <button onclick="adjustStock(${idx}, -1)" class="w-8 h-8 rounded-lg bg-[#2a3441] hover:bg-red-900/70 text-white font-bold">-1</button>
+                            <button onclick="adjustStock(${idx}, 5)" class="w-9 h-8 rounded-lg bg-[#2a3441] hover:bg-emerald-900/70 text-white font-bold text-xs">+5</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                const need7Days = Math.ceil(dailyRate * 7 * 1.15) - item.stock;
+                if (need7Days > 0) {
+                    const li = document.createElement('li');
+                    li.className = 'flex justify-between gap-2';
+                    li.innerHTML = `<span class="truncate">• ${item.name}</span> <span class="text-amber-400 font-bold shrink-0">+${need7Days} ${item.unit}</span>`;
+                    orderList.appendChild(li);
+                }
+            });
+
+            if (orderList.innerHTML === '') {
+                orderList.innerHTML = '<li class="text-emerald-400">Запас укомплектован на 7+ суток.</li>';
+            }
+
+            const daysBadge = document.getElementById('logistics-days-left');
+            daysBadge.textContent = `${minDays} ДН.`;
+            daysBadge.className = minDays < 4 ? 'text-red-400 text-sm font-extrabold' : 'text-emerald-400 text-sm font-extrabold';
+        }
+
+        function adjustStock(index, delta) {
+            inventoryItems[index].stock = Math.max(0, inventoryItems[index].stock + delta);
+            saveState();
+            recalculateLogistics();
+        }
+
+        function copySupplyRequest() {
+            const items = Array.from(document.getElementById('supply-order-list').children).map(el => el.textContent).join('\n');
+            const text = `📦 ЗАЯВКА НА МЕДИМУЩЕСТВО И АППИ (НА 7 СУТОК):\n${items}`;
+            copyToClipboard(text, 'Сводная заявка на пополнение скопирована!');
+        }
+
+        // --- 6. ЛОГИКА ВКЛАДКИ 4: АЛГОРИТМ «КУЛАК — БАРИН» ---
+        function setZoneMode(mode) {
+            currentZoneMode = mode;
+            const redBtn = document.getElementById('zone-btn-red');
+            const yellowBtn = document.getElementById('zone-btn-yellow');
+
+            if (mode === 'red') {
+                redBtn.className = 'p-3.5 rounded-xl border-2 border-red-500 bg-red-950/40 text-left transition shadow-lg';
+                yellowBtn.className = 'p-3.5 rounded-xl border border-[#2a3441] bg-[#1a2129] text-left transition opacity-80 hover:opacity-100';
+            } else {
+                yellowBtn.className = 'p-3.5 rounded-xl border-2 border-amber-500 bg-amber-950/35 text-left transition shadow-lg';
+                redBtn.className = 'p-3.5 rounded-xl border border-[#2a3441] bg-[#1a2129] text-left transition opacity-80 hover:opacity-100';
+            }
+            renderKulakBarin();
+        }
+
+        function renderKulakBarin() {
+            const container = document.getElementById('kulak-steps-container');
+            container.innerHTML = '';
+
+            if (currentZoneMode === 'red') {
+                // В красной зоне показываем только «К — Кровотечение» + правила эвакуации из-под огня
+                const kBlock = KULAK_BARIN_DATA[0];
+                container.innerHTML = `
+                    <div class="bg-red-950/30 border border-red-500/60 rounded-xl p-4 space-y-2">
+                        <span class="text-xs font-extrabold uppercase text-red-400 block">⚠️ ПРАВИЛО КРАСНОЙ ЗОНЫ (ОГНЕВОЙ КОНТАКТ):</span>
+                        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            1. Подавить огневую точку противника. 2. Не снимать бронежилет и каску. 3. Осмотреть раненого не снимая снаряжения — <strong>только наложение жгута/турникета максимально высоко</strong> при массивном кровотечении и оттаскивание в укрытие (в «желтую» зону).
+                        </p>
+                    </div>
+                `;
+                container.appendChild(createKulakCard(kBlock, 0));
+            } else {
+                // В желтой/зеленой зоне показываем полный цикл КУЛАК — БАРИН с разделителем
+                const kulakHeader = document.createElement('div');
+                kulakHeader.className = 'text-xs font-extrabold uppercase tracking-wider text-[#9acd32] border-b border-[#2a3441] pb-1.5';
+                kulakHeader.textContent = 'ЭТАП 1: ПЕРВИЧНАЯ СТАБИЛИЗАЦИЯ — «К У Л А К»';
+                container.appendChild(kulakHeader);
+
+                KULAK_BARIN_DATA.forEach((block, idx) => {
+                    if (idx === 5) {
+                        const barinHeader = document.createElement('div');
+                        barinHeader.className = 'text-xs font-extrabold uppercase tracking-wider text-amber-400 border-b border-[#2a3441] pb-1.5 pt-3';
+                        barinHeader.textContent = 'ЭТАП 2: ВТОРИЧНАЯ ПОМОЩЬ И ЭВАКУАЦИЯ — «Б А Р И Н»';
+                        container.appendChild(barinHeader);
+                    }
+                    container.appendChild(createKulakCard(block, idx));
+                });
+            }
+        }
+
+        function createKulakCard(block, blockIdx) {
+            const card = document.createElement('div');
+            card.className = 'bg-[#0b0e11] border border-[#2a3441] rounded-xl p-4 space-y-3';
+            card.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-xl border font-black text-xl flex items-center justify-center ${block.color}">${block.letter}</span>
+                        <div>
+                            <h3 class="font-extrabold text-white text-sm sm:text-base">${block.title}</h3>
+                            <span class="text-[10px] font-mono-tech text-slate-400">${block.badge}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    ${block.steps.map((stepText, stepIdx) => {
+                        const key = `${blockIdx}_${stepIdx}`;
+                        const isChecked = !!checkedKulakSteps[key];
+                        return `
+                            <label class="flex items-start gap-3 p-3 rounded-lg bg-[#13181e] border ${isChecked ? 'border-[#6b8e23] opacity-75' : 'border-[#2a3441]'} cursor-pointer hover:border-slate-500 transition">
+                                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleKulakCheck('${key}')" class="mt-0.5 w-5 h-5 rounded accent-[#6b8e23] shrink-0">
+                                <span class="text-xs sm:text-sm text-slate-200 leading-relaxed ${isChecked ? 'line-through text-slate-400' : ''}">${stepText}</span>
+                            </label>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            return card;
+        }
+
+        function toggleKulakCheck(key) {
+            checkedKulakSteps[key] = !checkedKulakSteps[key];
+            saveState();
+            renderKulakBarin();
+        }
+
+        function resetKulakCheckboxes() {
+            checkedKulakSteps = {};
+            saveState();
+            renderKulakBarin();
+            showToast('Отметки алгоритма «КУЛАК — БАРИН» сброшены.', 'info');
+        }
+
+        // Утилита копирования в буфер (совместима с мобильными браузерами и WebView)
+        function copyToClipboard(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (err) {
+                showToast('Не удалось скопировать текст.', 'warning');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Инициализация при запуске
+        window.onload = function() {
+            updateSeasonUI();
+            renderTriage();
+            recalculateLogistics();
+            setZoneMode('red');
+        };
+    </script>
+</body>
+</html>
